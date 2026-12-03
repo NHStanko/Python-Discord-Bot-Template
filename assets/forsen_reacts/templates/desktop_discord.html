@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    {{ROBOTO_CSS}}
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1280px;
+      height: 720px;
+      overflow: hidden;
+      font-family: "Roboto", "Segoe UI", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      background: #111;
+    }
+
+    .desktop-bg {
+      position: fixed;
+      inset: 0;
+      width: 1280px;
+      height: 720px;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* Same Floating Windows Chrome Window as desktop_image.html */
+    .chrome-window {
+      position: fixed;
+      left: 84px;
+      top: 44px;
+      width: 796px;
+      height: 616px;
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      background: #0e0e0e;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.14);
+      z-index: 20;
+    }
+
+    .tab-strip {
+      height: 36px;
+      background: #d3e3fd;
+      display: flex;
+      align-items: flex-end;
+      padding: 0 0 0 10px;
+      flex-shrink: 0;
+    }
+    .active-tab {
+      height: 30px;
+      width: 240px;
+      background: #ffffff;
+      border-radius: 8px 8px 0 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 10px;
+      font-size: 12px;
+      color: #1f1f1f;
+    }
+    .tab-favicon {
+      width: 14px;
+      height: 14px;
+      border-radius: 2px;
+      background: #e8eaed;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .tab-title {
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tab-close {
+      color: #5f6368;
+      font-size: 14px;
+      line-height: 1;
+    }
+    .new-tab-btn {
+      width: 28px;
+      height: 28px;
+      margin-left: 4px;
+      margin-bottom: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #444746;
+      font-size: 18px;
+      font-weight: 400;
+    }
+    .win-controls {
+      margin-left: auto;
+      height: 36px;
+      display: flex;
+      align-items: center;
+    }
+    .win-btn {
+      width: 42px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #1f1f1f;
+    }
+
+    .toolbar {
+      height: 40px;
+      background: #ffffff;
+      border-bottom: 1px solid #e0e3e7;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 10px;
+      flex-shrink: 0;
+    }
+    .nav-icons {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #5f6368;
+      padding: 0 4px;
+    }
+    .omnibox {
+      flex: 1;
+      height: 28px;
+      background: #edf2fa;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px;
+      font-size: 13px;
+      color: #1f1f1f;
+      min-width: 0;
+    }
+    .omnibox-url {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Dark Chrome image viewer centering a cropped Discord screenshot */
+    .viewport {
+      flex: 1;
+      min-height: 0;
+      background: #0e0e0e;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .discord-screenshot {
+      width: 680px;
+      max-width: 100%;
+      max-height: 100%;
+      background: #313338;
+      padding: 18px 22px 20px 18px;
+      overflow: hidden;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    }
+
+    .reply-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: 18px;
+      margin-bottom: 5px;
+      font-size: 13px;
+      color: #b5bac1;
+    }
+    .reply-spine {
+      width: 28px;
+      height: 12px;
+      border-left: 2px solid #4e5058;
+      border-top: 2px solid #4e5058;
+      border-top-left-radius: 6px;
+      margin-top: 6px;
+      flex-shrink: 0;
+    }
+    .reply-author {
+      font-weight: 500;
+      color: #dbdee1;
+      flex-shrink: 0;
+    }
+    .reply-snippet {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #949ba4;
+    }
+
+    .message-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+    }
+    .avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      overflow: hidden;
+      background: #5865f2;
+      color: #ffffff;
+      font-size: 19px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .message-body {
+      flex: 1;
+      min-width: 0;
+    }
+    .message-header {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .author-name {
+      font-size: 16px;
+      font-weight: 500;
+      line-height: 22px;
+    }
+    .timestamp {
+      font-size: 12px;
+      font-weight: 400;
+      color: #949ba4;
+    }
+    .message-text {
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 23px;
+      color: #dbdee1;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .embed-card {
+      margin-top: 10px;
+      max-width: 560px;
+      background: #2b2d31;
+      border-left: 4px solid #5865f2;
+      border-radius: 4px;
+      padding: 10px 14px 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .embed-author {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #f2f3f5;
+    }
+    .embed-author img {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+    .embed-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #00a8fc;
+      line-height: 19px;
+    }
+    .embed-desc {
+      font-size: 13px;
+      color: #dbdee1;
+      line-height: 18px;
+      white-space: pre-wrap;
+      display: -webkit-box;
+      -webkit-line-clamp: 6;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .embed-fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .embed-field-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: #f2f3f5;
+    }
+    .embed-field-val {
+      font-size: 12px;
+      color: #dbdee1;
+      line-height: 16px;
+    }
+    .embed-image {
+      margin-top: 4px;
+      max-width: 100%;
+      max-height: 220px;
+      border-radius: 4px;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* Forsen Top-Right Webcam (covers original cam on desktop_base.jpg completely) */
+    .forsen-cam {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: 374px;
+      height: 262px;
+      z-index: 100;
+      overflow: hidden;
+      background: #111;
+    }
+    .forsen-cam img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <img class="desktop-bg" src="{{DESKTOP_BG_URI}}" alt="" />
+
+  <div class="chrome-window">
+    <div class="tab-strip">
+      <div class="active-tab">
+        <div class="tab-favicon">
+          <svg viewBox="0 0 16 16" width="11" height="11" fill="#5f6368"><path d="M2 3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3zm2 8 2.5-3 2 2.2L11 7l2 4H4z"/></svg>
+        </div>
+        <div class="tab-title">image.png (680×142)</div>
+        <span class="tab-close">×</span>
+      </div>
+      <div class="new-tab-btn">+</div>
+      <div class="win-controls">
+        <div class="win-btn">
+          <svg viewBox="0 0 12 12" width="10" height="10"><rect x="1" y="6" width="10" height="1" fill="#1f1f1f"/></svg>
+        </div>
+        <div class="win-btn">
+          <svg viewBox="0 0 12 12" width="10" height="10"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="#1f1f1f" stroke-width="1"/></svg>
+        </div>
+        <div class="win-btn">
+          <svg viewBox="0 0 12 12" width="10" height="10"><path d="M2 2l8 8M10 2l-8 8" stroke="#1f1f1f" stroke-width="1.2"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="nav-icons">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="#5f6368"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="#9aa0a6"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="#5f6368"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+      </div>
+      <div class="omnibox">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="#5f6368" style="flex-shrink:0"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
+        <div class="omnibox-url">cdn.discordapp.com/attachments/{{CHANNEL_NAME}}/image.png</div>
+      </div>
+    </div>
+
+    <div class="viewport">
+      <div class="discord-screenshot">
+        {{REPLY_HTML}}
+        <div class="message-row">
+          <div class="avatar">{{AVATAR_HTML}}</div>
+          <div class="message-body">
+            <div class="message-header">
+              <span class="author-name" style="color: {{AUTHOR_COLOR}};">{{AUTHOR_NAME}}</span>
+              <span class="timestamp">{{TIMESTAMP}}</span>
+            </div>
+            <div class="message-text">{{MESSAGE_TEXT}}</div>
+            {{EMBED_HTML}}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="forsen-cam">
+    <img src="{{FORSEN_CAM_URI}}" alt="" />
+  </div>
+</body>
+</html>

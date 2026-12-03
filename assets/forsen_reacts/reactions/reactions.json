@@ -1,0 +1,130 @@
+{
+  "reactions": [
+    {
+      "id": "blank_stare",
+      "file": "blank_stare.jpg",
+      "chance": 1.0,
+      "description": "Forsen sitting upright in a plain white t-shirt, staring straight ahead at the monitor with a completely blank, neutral, emotionless face. The classic zero-reaction Forsen. Pick this for mundane updates, mildly confusing posts, dry humor, deadpan anti-jokes, or content where giving literally no reaction at all is the funniest response."
+    },
+    {
+      "id": "alright",
+      "file": "alright.jpg",
+      "chance": 1.0,
+      "description": "Forsen leaning back in front of a green screen, resting his chin thoughtfully on his hand, with a white thought bubble above his head that says 'alright...'. Conveys polite dismissal, mild disbelief, and unimpressed resignation. Pick this for anticlimactic reveals, lukewarm takes, weird-but-harmless posts, cringe attempts at being funny, or anything that earns a flat 'alright...'."
+    },
+    {
+      "id": "looking_at_phone",
+      "file": "looking_at_phone.jpg",
+      "chance": 1.0,
+      "description": "Forsen completely ignoring the monitor and staring blankly down at his smartphone in his hand. Conveys total apathy and zero interest. Pick this for boring posts, overly long walls of text, tedious drama, self-promotion, unoriginal reposts, or bad takes that aren't even worth looking at."
+    },
+    {
+      "id": "cringe_grimace",
+      "file": "cringe_grimace.webp",
+      "chance": 1.0,
+      "description": "Forsen squinting and wincing hard with clenched teeth while staring at the monitor, radiating intense secondhand embarrassment. Pick this for painful social awkwardness, brutal fails, uncomfortable confessions, gross-out moments, or peak cringe that physically hurts to watch."
+    },
+    {
+      "id": "smug_smile",
+      "file": "smug_smile.jpg",
+      "chance": 1.0,
+      "description": "Forsen in front of a green screen giving a quiet, confident, smug half-smile. Conveys knowing amusement and quiet satisfaction. Pick this for clever punchlines, ironic karma, 'I told you so' moments, subtle flexing, or genuinely entertaining content that earns an approving smirk."
+    },
+    {
+      "id": "double_thumbs_up",
+      "file": "double_thumbs_up.png",
+      "chance": 1.0,
+      "description": "Forsen grinning from ear to ear with eyes squeezed shut, enthusiastically holding up both thumbs toward the camera. Pick this for genuinely great memes, wholesome wins, impressive achievements, surprisingly good takes, or over-the-top sarcastic approval of something ridiculous."
+    },
+    {
+      "id": "smirk_side",
+      "file": "smirk_side.webp",
+      "chance": 0.9,
+      "description": "Forsen looking sideways toward the monitor with a sly, mischievous smirk and slightly narrowed eyes. Conveys cheeky amusement, trolling energy, and schadenfreude. Pick this for roasts, petty drama, sneaky jokes, someone getting owned, or bait that actually worked."
+    },
+    {
+      "id": "forsenE_stare",
+      "file": "forsenE_stare.webp",
+      "chance": 0.9,
+      "description": "Forsen locked in and staring intently at the screen in front of his green screen with the iconic forsenE portrait hanging prominently on the wall behind him. Conveys focused baj-lore scrutiny and serious attention. Pick this for Twitch/streamer culture references, deep-cut memes, gaming clips, or content that warrants intense, serious inspection."
+    },
+    {
+      "id": "dead_inside",
+      "file": "dead_inside.webp",
+      "chance": 0.9,
+      "description": "Forsen in dim, moody lighting staring hollow-eyed and haunted at the screen, looking completely drained of life and hope. Much darker and sadder than blank_stare. Pick this for depressing news, existential dread, heartbreaking throws/losses, bleak reality checks, or soul-crushing content."
+    },
+    {
+      "id": "shocked_pog",
+      "file": "shocked_pog.webp",
+      "chance": 0.8,
+      "description": "Forsen leaning forward with wide eyes and his mouth dropped wide open in genuine shock, awe, or horror. Pick this for jaw-dropping plot twists, insane gaming clutches, sudden jumpscares, unbelievable news, or chaotic moments that catch him completely off guard."
+    },
+    {
+      "id": "hobo_glare",
+      "file": "hobo_glare.jpg",
+      "chance": 0.6,
+      "description": "Long-haired, heavily bearded hobo-era Forsen glaring sideways at the screen with heavy skepticism and suspicion. Pick this for shady claims, obvious lies, wild conspiracy theories, heavy copium, sketchy links, or takes that smell like pure BS."
+    },
+    {
+      "id": "angry_grimace",
+      "file": "angry_grimace.jpg",
+      "chance": 0.5,
+      "description": "Old-school short-haired Forsen in a white t-shirt leaning back and snarling/grimacing hard in visceral disgust and annoyance. More aggressive and disgusted than cringe_grimace. Pick this for repulsive/cursed visuals, atrocious gameplay, infuriatingly dumb mistakes, or deeply off-putting content."
+    },
+    {
+      "id": "crazy_laugh",
+      "file": "crazy_laugh.webp",
+      "chance": 0.4,
+      "description": "Long-haired hobo Forsen squinting wildly and laughing maniacally with unhinged energy. Pick this for chaotic, absurdly funny clips, unhinged schizo-posts, hilarious meltdowns, or comedy so deranged it makes him lose his mind."
+    },
+    {
+      "id": "rage_lean",
+      "file": "rage_lean.jpg",
+      "chance": 0.4,
+      "description": "Forsen in a black t-shirt leaning back and baring his teeth in pure, unfiltered rage with the Ugandan flag visible behind him. Pick this for infuriating ragebait, unfair losses, terrible balance/game design, blatant hypocrisy, or moments that trigger instant malding."
+    },
+    {
+      "id": "shoe_head",
+      "file": "shoe_head.jpg",
+      "chance": 0.35,
+      "description": "Forsen literally holding a black shoe/slipper over his head and smacking himself with it in pure disbelief and mental anguish. Pick this for catastrophically stupid takes, brain-melting cringe, devastating self-owns, or content so painful he wants to knock himself out."
+    },
+    {
+      "id": "flex",
+      "file": "flex.webp",
+      "chance": 0.35,
+      "description": "Forsen raising his arm and flexing his bicep proudly on camera while glancing at the screen. Pick this for gym/workout posts, gigachad energy, confident W takes, flexing achievements, dominance displays, or ironic bragging."
+    },
+    {
+      "id": "middle_finger",
+      "file": "middle_finger.jpg",
+      "chance": 0.3,
+      "description": "Forsen staring wide-eyed with a disgusted scowl while shoving his middle finger right up to the camera. Pick this for shameless ragebait, awful hot takes, personal jabs, scams, clickbait, or anything that deserves an immediate, blunt 'fuck you'."
+    },
+    {
+      "id": "mald_can",
+      "file": "mald_can.jpg",
+      "chance": 0.25,
+      "description": "Uncommon vintage reaction: Old-school Forsen in front of a lit Christmas tree, baring his teeth and aggressively shaking a drink can in manic frustration. Pick this for chaotic rants, drunk/unhinged energy, holiday chaos, or explosive malding."
+    },
+    {
+      "id": "possessed_eyes",
+      "file": "possessed_eyes.png",
+      "chance": 0.2,
+      "description": "Rare reaction: Forsen tilting his head back with both eyes rolled completely white like he is possessed, ascending to another plane, or losing his soul. Pick this for peak brainrot, cursed/demonic memes, mind-shattering revelations, or absurd transcendental euphoria."
+    },
+    {
+      "id": "boys_leaning_in",
+      "file": "boys_leaning_in.webp",
+      "chance": 0.15,
+      "description": "Rare reaction: Forsen leaning closely into the monitor while Northernlion, xQc, and Jerma crowd behind his chair staring intensely at the screen together. Pick this for massive streamer/internet drama, crazy viral clips, huge reveals, intricate lore, or something so wild the whole council has to inspect it."
+    },
+    {
+      "id": "dog_forsen",
+      "file": "dog_forsen.webp",
+      "chance": 0.15,
+      "description": "Rare reaction: A deadpan Yorkshire terrier (Peppah/dog-Forsen) wearing Forsen's headphones and staring seriously behind his studio microphone. Pick this for surreal, absurd, deeply cursed shitposts, pure brainrot, or dog/animal/pet content."
+    }
+  ]
+}
