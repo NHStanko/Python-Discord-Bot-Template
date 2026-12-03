@@ -37,11 +37,14 @@ WORKDIR /app
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         ffmpeg \
+        fonts-noto-cjk \
+        fonts-noto-color-emoji \
         libopus0 \
         libsodium23 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /opt/venv /opt/venv
+RUN playwright install --with-deps chromium
 COPY . /app
 
 RUN mkdir -p /data/tts/huggingface

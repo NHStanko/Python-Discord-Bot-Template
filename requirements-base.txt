@@ -6,6 +6,7 @@ PyNaCl
 yt-dlp
 google-genai>=2.0.0
 pillow
+playwright
 beautifulsoup4
 requests
 asyncpraw

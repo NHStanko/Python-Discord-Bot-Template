@@ -379,10 +379,10 @@ class AIHelper:
             ]
 
             # Generate content config
-            # Gemini 3.x models use thinking levels and no longer recommend
+            # Gemini 3.x/4.x models use thinking levels and no longer recommend
             # sampling parameters such as temperature.
             config_kwargs = {}
-            if not self.model.startswith("gemini-3"):
+            if not self.model.startswith(("gemini-3", "gemini-4")):
                 config_kwargs["temperature"] = 0.7
             # This helper only uses server-side tools such as Google Search, not
             # Python callables that require the SDK's automatic function-calling
@@ -417,6 +417,7 @@ class AIHelper:
                         "gemini-1.5-flash-latest",
                         "gemini-2",
                         "gemini-3",
+                        "gemini-4",
                     )
                 ):
                     self.logger.warning(

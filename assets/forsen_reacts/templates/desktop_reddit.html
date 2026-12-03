@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    {{ROBOTO_CSS}}
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1280px;
+      height: 720px;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      background: #111;
+    }
+
+    .desktop-bg {
+      position: fixed;
+      inset: 0;
+      width: 1280px;
+      height: 720px;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* Floating Windows Chrome Window */
+    .chrome-window {
+      position: fixed;
+      left: 84px;
+      top: 44px;
+      width: 796px;
+      height: 616px;
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      background: #ffffff;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.14);
+      z-index: 20;
+    }
+
+    .tab-strip {
+      height: 36px;
+      background: #d3e3fd;
+      display: flex;
+      align-items: flex-end;
+      padding: 0 0 0 10px;
+      flex-shrink: 0;
+    }
+    .active-tab {
+      height: 30px;
+      width: 260px;
+      background: #ffffff;
+      border-radius: 8px 8px 0 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 10px;
+      font-size: 12px;
+      color: #1f1f1f;
+    }
+    .tab-title {
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tab-close { color: #5f6368; font-size: 14px; line-height: 1; }
+    .new-tab-btn {
+      width: 28px; height: 28px; margin-left: 4px; margin-bottom: 2px;
+      display: flex; align-items: center; justify-content: center;
+      color: #444746; font-size: 18px;
+    }
+    .win-controls { margin-left: auto; height: 36px; display: flex; align-items: center; }
+    .win-btn { width: 42px; height: 36px; display: flex; align-items: center; justify-content: center; }
+
+    .toolbar {
+      height: 40px;
+      background: #ffffff;
+      border-bottom: 1px solid #e0e3e7;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 10px;
+      flex-shrink: 0;
+    }
+    .nav-icons { display: flex; align-items: center; gap: 8px; padding: 0 4px; }
+    .omnibox {
+      flex: 1; height: 28px; background: #edf2fa; border-radius: 14px;
+      display: flex; align-items: center; gap: 8px; padding: 0 12px;
+      font-size: 13px; color: #1f1f1f; min-width: 0;
+    }
+    .omnibox-url { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Authentic Modern Reddit (Shreddit) Header */
+    .shreddit-header {
+      height: 52px;
+      background: #ffffff;
+      border-bottom: 1px solid #0000001a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      flex-shrink: 0;
+    }
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .reddit-wordmark {
+      font-size: 21px;
+      font-weight: 700;
+      color: #ff4500;
+      letter-spacing: -0.7px;
+      margin-left: -2px;
+    }
+    .shreddit-search {
+      width: 390px;
+      height: 36px;
+      border-radius: 999px;
+      background: #e5ebee;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 14px;
+      font-size: 13px;
+      color: #576f76;
+    }
+    .search-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #d2dadd;
+      color: #0f1a1c;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .get-app-btn {
+      background: #e5ebee;
+      color: #0f1a1c;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 999px;
+    }
+    .login-btn {
+      background: #d93900;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 999px;
+    }
+
+    /* Shreddit 2-column shell (left nav rail + post content) */
+    .shreddit-shell {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      background: #ffffff;
+    }
+    .left-rail {
+      width: 156px;
+      border-right: 1px solid #00000014;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      flex-shrink: 0;
+      font-size: 13px;
+      color: #1c1c1c;
+    }
+    .rail-item {
+      height: 36px;
+      border-radius: 8px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #181c1f;
+    }
+    .rail-item.active { background: #e5ebee; font-weight: 600; }
+    .rail-divider { height: 1px; background: #00000014; margin: 8px 4px; }
+    .rail-section {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      color: #576f76;
+      padding: 6px 10px 4px 10px;
+    }
+
+    .post-col {
+      flex: 1;
+      min-width: 0;
+      padding: 14px 20px 12px 18px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .post-top-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .back-circle {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #e5ebee;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .sub-avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #ff6a33, #ff4500);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .post-meta-col {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.25;
+      min-width: 0;
+    }
+    .meta-line1 {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+    }
+    .sub-name { font-weight: 700; color: #0f1a1c; }
+    .meta-dot { color: #576f76; }
+    .post-age { color: #576f76; }
+    .author-name { font-size: 12px; color: #576f76; }
+    .more-dots { margin-left: auto; color: #576f76; font-size: 16px; letter-spacing: 1px; }
+
+    .post-title {
+      font-size: 19px;
+      font-weight: 700;
+      line-height: 24px;
+      color: #0f1a1c;
+      margin-bottom: 8px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .post-media {
+      flex: 1;
+      min-height: 0;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #0d1114;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+    .post-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .post-text {
+      font-size: 14px;
+      line-height: 20px;
+      color: #181c1f;
+      margin-bottom: 10px;
+      white-space: pre-wrap;
+      display: -webkit-box;
+      -webkit-line-clamp: 10;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .post-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .action-pill {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: #e5ebee;
+      color: #0f1a1c;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Forsen Top-Right Webcam */
+    .forsen-cam {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: 374px;
+      height: 262px;
+      z-index: 100;
+      overflow: hidden;
+      background: #111;
+    }
+    .forsen-cam img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <img class="desktop-bg" src="{{DESKTOP_BG_URI}}" alt="" />
+
+  <div class="chrome-window">
+    <div class="tab-strip">
+      <div class="active-tab">
+        <svg viewBox="0 0 20 20" width="15" height="15" style="flex-shrink:0"><circle cx="10" cy="10" r="10" fill="#FF4500"/><path fill="#FFF" d="M16.67 10a1.46 1.46 0 0 0-2.47-1 7.12 7.12 0 0 0-3.85-1.23L11 4.65l2.14.45a1 1 0 1 0 .13-.61l-2.44-.52a.31.31 0 0 0-.37.24l-.74 3.47a7.14 7.14 0 0 0-3.9 1.23 1.46 1.46 0 1 0-1.61 2.39 2.87 2.87 0 0 0 0 .44c0 2.24 2.61 4.06 5.83 4.06s5.83-1.82 5.83-4.06a2.87 2.87 0 0 0 0-.44 1.46 1.46 0 0 0 .8-1.3zM7.27 11a1 1 0 1 1 1 1 1 1 0 0 1-1-1zm5.58 2.71a3.58 3.58 0 0 1-2.85.89 3.58 3.58 0 0 1-2.85-.89.23.23 0 0 1 .33-.33 3.15 3.15 0 0 0 2.52.71 3.15 3.15 0 0 0 2.52-.71.23.23 0 0 1 .33.33zm-.12-1.71a1 1 0 1 1 1-1 1 1 0 0 1-1 1z"/></svg>
+        <div class="tab-title">{{TAB_TITLE}}</div>
+        <span class="tab-close">×</span>
+      </div>
+      <div class="new-tab-btn">+</div>
+      <div class="win-controls">
+        <div class="win-btn"><svg viewBox="0 0 12 12" width="10" height="10"><rect x="1" y="6" width="10" height="1" fill="#1f1f1f"/></svg></div>
+        <div class="win-btn"><svg viewBox="0 0 12 12" width="10" height="10"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="#1f1f1f" stroke-width="1"/></svg></div>
+        <div class="win-btn"><svg viewBox="0 0 12 12" width="10" height="10"><path d="M2 2l8 8M10 2l-8 8" stroke="#1f1f1f" stroke-width="1.2"/></svg></div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="nav-icons">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="#5f6368"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="#9aa0a6"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="#5f6368"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+      </div>
+      <div class="omnibox">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="#5f6368" style="flex-shrink:0"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
+        <div class="omnibox-url">{{POST_URL}}</div>
+      </div>
+    </div>
+
+    <div class="shreddit-header">
+      <div class="header-left">
+        <svg viewBox="0 0 20 20" width="30" height="30"><circle cx="10" cy="10" r="10" fill="#FF4500"/><path fill="#FFF" d="M16.67 10a1.46 1.46 0 0 0-2.47-1 7.12 7.12 0 0 0-3.85-1.23L11 4.65l2.14.45a1 1 0 1 0 .13-.61l-2.44-.52a.31.31 0 0 0-.37.24l-.74 3.47a7.14 7.14 0 0 0-3.9 1.23 1.46 1.46 0 1 0-1.61 2.39 2.87 2.87 0 0 0 0 .44c0 2.24 2.61 4.06 5.83 4.06s5.83-1.82 5.83-4.06a2.87 2.87 0 0 0 0-.44 1.46 1.46 0 0 0 .8-1.3zM7.27 11a1 1 0 1 1 1 1 1 1 0 0 1-1-1zm5.58 2.71a3.58 3.58 0 0 1-2.85.89 3.58 3.58 0 0 1-2.85-.89.23.23 0 0 1 .33-.33 3.15 3.15 0 0 0 2.52.71 3.15 3.15 0 0 0 2.52-.71.23.23 0 0 1 .33.33zm-.12-1.71a1 1 0 1 1 1-1 1 1 0 0 1-1 1z"/></svg>
+        <span class="reddit-wordmark">reddit</span>
+      </div>
+      <div class="shreddit-search">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="#576f76"><path d="M18.916 17.717 15.2 14a7.54 7.54 0 1 0-1.2 1.2l3.717 3.716a.85.85 0 0 0 1.2-1.2zM9.5 15.5a6 6 0 1 1 6-6 6 6 0 0 1-6 6z"/></svg>
+        <span class="search-chip">{{SUBREDDIT}} ×</span>
+        <span>Search in {{SUBREDDIT}}</span>
+      </div>
+      <div class="header-right">
+        <div class="get-app-btn">Get App</div>
+        <div class="login-btn">Log In</div>
+      </div>
+    </div>
+
+    <div class="shreddit-shell">
+      <aside class="left-rail">
+        <div class="rail-item">
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="#181c1f"><path d="M10 2.2 2 8.8v8.7a.5.5 0 0 0 .5.5H8v-5.5h4V18h5.5a.5.5 0 0 0 .5-.5V8.8L10 2.2z"/></svg>
+          <span>Home</span>
+        </div>
+        <div class="rail-item active">
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="#181c1f"><path d="M10 2a8 8 0 1 0 8 8 8 8 0 0 0-8-8zm1.2 12.2-1.2-2.6-1.2 2.6H6.5l2.3-4.6L6.8 6h2.2l1 2.2L11 6h2.2l-2 3.6 2.3 4.6h-2.3z"/></svg>
+          <span>Popular</span>
+        </div>
+        <div class="rail-item">
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="#181c1f"><path d="M10 2a8 8 0 1 0 8 8 8 8 0 0 0-8-8zm3.7 4.3-2.1 5.3-5.3 2.1 2.1-5.3 5.3-2.1z"/></svg>
+          <span>Explore</span>
+        </div>
+        <div class="rail-divider"></div>
+        <div class="rail-section">TOPICS</div>
+        <div class="rail-item">Internet Culture</div>
+        <div class="rail-item">Games</div>
+        <div class="rail-item">Q&amp;As</div>
+        <div class="rail-item">Technology</div>
+        <div class="rail-item">Pop Culture</div>
+      </aside>
+
+      <main class="post-col">
+        <div class="post-top-row">
+          <div class="back-circle">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="#0f1a1c"><path d="M17 9.25H5.56l4.47-4.47-1.06-1.06L2.69 10l6.28 6.28 1.06-1.06-4.47-4.47H17v-1.5z"/></svg>
+          </div>
+          <div class="sub-avatar">r/</div>
+          <div class="post-meta-col">
+            <div class="meta-line1">
+              <span class="sub-name">{{SUBREDDIT}}</span>
+              <span class="meta-dot">•</span>
+              <span class="post-age">12 hr. ago</span>
+            </div>
+            <span class="author-name">{{AUTHOR}}</span>
+          </div>
+          <span class="more-dots">•••</span>
+        </div>
+
+        <div class="post-title">{{POST_TITLE}}</div>
+        {{BODY_OR_MEDIA_HTML}}
+
+        <div class="post-actions">
+          <div class="action-pill">
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="#0f1a1c" stroke-width="1.6"><path d="M10 3.2 16.5 10h-4v6.8h-5V10h-4L10 3.2z"/></svg>
+            <span>{{UPVOTES}}</span>
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="#0f1a1c" stroke-width="1.6"><path d="M10 16.8 3.5 10h4V3.2h5V10h4L10 16.8z"/></svg>
+          </div>
+          <div class="action-pill">
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="#0f1a1c" stroke-width="1.6"><path d="M4 4h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>
+            <span>{{COMMENTS}}</span>
+          </div>
+          <div class="action-pill">
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="#0f1a1c" stroke-width="1.6"><path d="M12.5 4.5 17.5 9l-5 4.5v-2.7c-4.3 0-7.2 1.4-9 4.2.8-4.2 3.4-7.8 9-8.3V4.5z"/></svg>
+            <span>Share</span>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="forsen-cam">
+    <img src="{{FORSEN_CAM_URI}}" alt="" />
+  </div>
+</body>
+</html>
