@@ -39,12 +39,14 @@ RUN apt-get update \
         ffmpeg \
         fonts-noto-cjk \
         fonts-noto-color-emoji \
+        libatomic1 \
         libopus0 \
         libsodium23 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /opt/venv /opt/venv
-RUN playwright install --with-deps chromium
+RUN playwright install --with-deps chromium \
+    && rm -rf /var/lib/apt/lists/*
 COPY . /app
 
 RUN mkdir -p /data/tts/huggingface

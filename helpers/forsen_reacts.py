@@ -246,7 +246,7 @@ def _draw_youtube_scrubber(
     if duration <= 0:
         return
     x1, y1, x2, y2 = box
-    w, h = x2 - x1, y2 - y1
+    w = x2 - x1
     grad_h = 42
     overlay = Image.new("RGBA", (w, grad_h), (0, 0, 0, 0))
     odraw = ImageDraw.Draw(overlay)

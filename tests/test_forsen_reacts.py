@@ -159,6 +159,7 @@ def test_find_website_url_and_ssrf_guard() -> None:
 
 def test_forwarded_message_snapshot_unwrapping() -> None:
     from types import SimpleNamespace
+
     from cogs.ai_reactions import _get_effective_message_payload
 
     fake_att = SimpleNamespace(filename="meme.png")
