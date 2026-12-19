@@ -146,3 +146,29 @@ def test_delete_acknowledges_before_worker_job():
     asyncio.run(TTS.delete.callback(cog, interaction, "voice", True))
     interaction.edit_original_response.assert_awaited_once()
     assert "Permanently deleted" in interaction.edit_original_response.call_args.kwargs["content"]
+
+
+def test_timeout_reaps_worker_and_allows_retry(tmp_path, monkeypatch):
+    service = ChatterboxTTSService(VoiceStore(tmp_path))
+    service.store.create_voice("retry", 1)
+
+    async def exercise():
+        worker = await asyncio.create_subprocess_exec(
+            sys.executable, "-c", "import time; time.sleep(30)",
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        )
+        service._worker = worker
+        try:
+            with monkeypatch.context() as patch:
+                patch.setattr("helpers.tts_service.TTS_JOB_TIMEOUT_SECONDS", 0.05)
+                with pytest.raises(RuntimeError, match="timed out"):
+                    await service.synthesize("retry", "hello")
+            assert worker.returncode is not None
+            assert not service.busy
+            assert not list(service.store.generated_dir.iterdir())
+            await service.delete("retry")
+            assert service.store.list_voices() == []
+        finally:
+            await service.close()
+
+    asyncio.run(exercise())

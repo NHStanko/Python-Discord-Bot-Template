@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 
 from helpers.voice_store import VOICE_STATE_FILENAME, VoiceStore
 
+TTS_JOB_TIMEOUT_SECONDS = 600
 TTS_CHUNK_WORDS = 60
 TTS_SENTENCE_PAUSE = 0.10
 TTS_PARAGRAPH_PAUSE = 0.25
@@ -91,16 +92,20 @@ class ChatterboxTTSService:
             raise RuntimeError("TTS service is closed")
         worker = self._worker
         try:
-            worker.stdin.write(
-                (json.dumps({"operation": operation, "args": args}) + "\n").encode()
-            )
-            await worker.stdin.drain()
-            line = await worker.stdout.readline()
+            async with asyncio.timeout(TTS_JOB_TIMEOUT_SECONDS):
+                worker.stdin.write(
+                    (json.dumps({"operation": operation, "args": args}) + "\n").encode()
+                )
+                await worker.stdin.drain()
+                line = await worker.stdout.readline()
             if not line:
                 raise RuntimeError(
                     "TTS worker stopped unexpectedly; check the bot logs and retry"
                 )
             result = json.loads(line)
+        except TimeoutError as exc:
+            await self._stop_worker()
+            raise RuntimeError("TTS worker timed out. Please retry.") from exc
         except BaseException:
             await self._stop_worker()
             raise
