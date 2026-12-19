@@ -60,6 +60,11 @@ After that you can start it with
 python bot.py --voice
 ```
 
+Startup stops before command sync if no extensions are enabled or any enabled
+extension fails to load. Check the startup logs for the affected modules and
+tracebacks, correct the errors, then restart. Existing Discord commands remain
+unchanged on these failures. Omitting `--voice` intentionally skips the voice cog.
+
 With `--voice`, the bot checks voice connections every 15 seconds while Discord is
 ready. It keeps a healthy connection in an occupied channel, leaves empty channels,
 and reconnects when people are present after a dropped connection or missed event.

@@ -239,3 +239,41 @@ def test_slow_voice_recovery_does_not_block_other_guilds(monkeypatch):
         assert sorted(started) == list(range(10))
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("sync", [True, False])
+def test_incomplete_startup_reports_all_failures_before_sync(monkeypatch, sync):
+    async def exercise():
+        bot = create_bot({**CONFIG, "sync_commands_globally": sync})
+        monkeypatch.setattr("bot.init_db", AsyncMock())
+        monkeypatch.setattr("bot.os.listdir", lambda path: ["a.py", "b.py", "c.py", "voice.py"])
+        load = AsyncMock(side_effect=[ValueError("broken"), None, ImportError("missing")])
+        monkeypatch.setattr(bot, "load_extension", load)
+        monkeypatch.setattr(bot.tree, "sync", AsyncMock())
+        try:
+            with pytest.raises(RuntimeError, match="cogs.a, cogs.c"):
+                await bot.setup_hook()
+            assert [call.args[0] for call in load.await_args_list] == [
+                "cogs.a", "cogs.b", "cogs.c"
+            ]
+            bot.tree.sync.assert_not_awaited()
+        finally:
+            await bot.close()
+
+    asyncio.run(exercise())
+
+
+def test_empty_extension_directory_cannot_clear_global_commands(monkeypatch):
+    async def exercise():
+        bot = create_bot({**CONFIG, "sync_commands_globally": True})
+        monkeypatch.setattr("bot.init_db", AsyncMock())
+        monkeypatch.setattr("bot.os.listdir", lambda path: ["__init__.py", "voice.py"])
+        monkeypatch.setattr(bot.tree, "sync", AsyncMock())
+        try:
+            with pytest.raises(RuntimeError, match="No enabled extensions"):
+                await bot.setup_hook()
+            bot.tree.sync.assert_not_awaited()
+        finally:
+            await bot.close()
+
+    asyncio.run(exercise())

@@ -315,26 +315,35 @@ class ManagedBot(Bot):
             raise error
 
     async def load_cogs(self) -> None:
-        """
-        The code in this function is executed whenever the bot will start.
-        """
-        voice_enabled = self.voice_enabled
-        for file in sorted(os.listdir(Path(__file__).resolve().parent / "cogs")):
-            if file.endswith(".py"):
-                extension = file[:-3]
-                if extension == "voice" and not voice_enabled:
-                    self.logger.info(
-                        "Skipping voice extension (run with --voice to enable)"
-                    )
-                    continue
-                try:
-                    await self.load_extension(f"cogs.{extension}")
-                    self.logger.info(f"Loaded extension '{extension}'")
-                except Exception as e:
-                    exception = f"{type(e).__name__}: {e}"
-                    self.logger.error(
-                        f"Failed to load extension {extension}\n{exception}"
-                    )
+        """Load every enabled extension before publishing the command tree."""
+        directory = Path(__file__).resolve().parent / "cogs"
+        enabled = []
+        for filename in sorted(os.listdir(directory)):
+            if not filename.endswith(".py") or filename == "__init__.py":
+                continue
+            if filename == "voice.py" and not self.voice_enabled:
+                self.logger.info("Skipping voice extension (run with --voice to enable)")
+                continue
+            enabled.append(f"cogs.{filename[:-3]}")
+
+        if not enabled:
+            raise RuntimeError("No enabled extensions found. Startup stopped before sync.")
+
+        failures = []
+        for name in enabled:
+            try:
+                await self.load_extension(name)
+            except Exception:
+                self.logger.exception("Failed to load extension %s", name)
+                failures.append(name)
+            else:
+                self.logger.info("Loaded extension %s", name)
+        if failures:
+            raise RuntimeError(
+                "Startup stopped before command sync. Failed extensions include "
+                + ", ".join(failures)
+            )
+        self.logger.info("Loaded all %d enabled extensions", len(enabled))
 
 
 def create_bot(config=None, *, config_path=None, voice_enabled=False, logger=None):
