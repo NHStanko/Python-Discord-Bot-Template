@@ -413,3 +413,57 @@ def test_sound_cache_lifecycle(monkeypatch, tmp_path):
         assert "failed" in ctx.send.call_args.args[0]
 
     asyncio.run(scenario())
+
+
+def test_missing_sound_does_not_move_bot():
+    from cogs.voice import Voice
+
+    client = Mock(channel=object(), move_to=AsyncMock())
+    ctx = SimpleNamespace(
+        author=SimpleNamespace(voice=SimpleNamespace(channel=object())),
+        voice_client=client, send=AsyncMock(), interaction=None,
+    )
+    asyncio.run(Voice.play.callback(Voice(None), ctx, sound="missing"))
+    client.move_to.assert_not_awaited()
+    assert "does not exist" in ctx.send.call_args.args[0]
+
+
+def test_failed_playback_cleans_up_ffmpeg(monkeypatch):
+    from cogs import voice
+
+    source = Mock()
+    monkeypatch.setattr(voice, "FFmpegPCMAudio", Mock(return_value=source))
+    client = Mock()
+    client.play.side_effect = RuntimeError("disconnected")
+    manager = SimpleNamespace(connect=AsyncMock(return_value=client))
+    ctx = SimpleNamespace(
+        author=SimpleNamespace(voice=SimpleNamespace(channel=object())),
+        bot=SimpleNamespace(voice_connection_manager=manager),
+    )
+    with pytest.raises(RuntimeError, match="disconnected"):
+        asyncio.run(voice.play_sound(ctx, "bell.mp3"))
+    source.cleanup.assert_called_once()
+
+
+def test_failed_restore_preserves_active_file(tmp_path, monkeypatch):
+    from cogs import voice
+
+    monkeypatch.setattr(voice, "SOUNDS_DIR", tmp_path)
+    originals = tmp_path / "original"
+    originals.mkdir()
+    monkeypatch.setattr(voice, "SOUNDS_ORIGINAL_DIR", originals)
+    (originals / "bell.mp3").write_bytes(b"original")
+    target = tmp_path / "bell.mp3"
+    target.write_bytes(b"active")
+
+    async def fail(source, destination):
+        destination.write_bytes(b"partial")
+        raise OSError("disk full")
+
+    monkeypatch.setattr(voice, "copy_sound", fail)
+    cog = voice.Voice(None)
+    cog.require_sound_manager = AsyncMock(return_value=True)
+    ctx = SimpleNamespace(defer=AsyncMock())
+    with pytest.raises(OSError, match="disk full"):
+        asyncio.run(cog.restore.callback(cog, ctx, sound="bell"))
+    assert target.read_bytes() == b"active"

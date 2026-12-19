@@ -33,3 +33,13 @@ def test_database_failure_does_not_announce_result(monkeypatch):
     with pytest.raises(RuntimeError):
         asyncio.run(Gamba(None).gamble_money(ctx, 10))
     ctx.send.assert_not_awaited()
+
+
+@pytest.mark.parametrize("loss, expected", [(0, "N/A"), (-3, "33.33%")])
+def test_stats_ratio(monkeypatch, loss, expected):
+    account = dict(money=100, plays=1, bankrupt_count=0, total_gain=1, total_loss=loss)
+    monkeypatch.setattr("cogs.gamba.get_user_info", AsyncMock(return_value=account))
+    ctx = SimpleNamespace(author=SimpleNamespace(id=1, mention="user"), send=AsyncMock())
+    asyncio.run(Gamba.casino_stats.callback(Gamba(None), ctx))
+    fields = ctx.send.call_args.kwargs["embed"].fields
+    assert next(f.value for f in fields if f.name == "Return Ratio") == expected

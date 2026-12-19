@@ -173,11 +173,16 @@ class ManagedBot(Bot):
     async def voice_recovery_task(self) -> None:
         if not self.voice_enabled or not self.is_ready():
             return
-        for guild in self.guilds:
+        slots = asyncio.Semaphore(4)
+
+        async def recover(guild):
             try:
-                await self.voice_connection_manager.reconcile_guild(guild)
+                async with slots:
+                    await self.voice_connection_manager.reconcile_guild(guild)
             except Exception:
                 self.logger.exception("Voice recovery failed for guild %s", guild.id)
+
+        await asyncio.gather(*(recover(guild) for guild in self.guilds))
 
     async def on_voice_state_update(self, member, before, after) -> None:
         # Abort immediately if voice functionality is disabled.

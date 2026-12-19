@@ -95,7 +95,8 @@ def test_legacy_migration_preserves_counts_and_warnings(tmp_path, monkeypatch):
         connection.executescript("""
             INSERT INTO money(user_id) VALUES ('1'), ('1');
             INSERT INTO blacklist(user_id) VALUES ('1'), ('1');
-            INSERT INTO plays(user_id, song_id, times_played) VALUES ('1', 'song', 2), ('1', 'song', 3);
+            INSERT INTO plays(user_id, song_id, times_played) VALUES ('1', 'song', 2), ('1', 'song', 3),
+                ('2', 'song', 7), ('1', 'other', 8);
             INSERT INTO warns(id, user_id, server_id, moderator_id, reason) VALUES
                 (1, '1', '2', '3', 'first'), (1, '1', '2', '3', 'second'), (2, '1', '2', '3', 'third');
         """)
@@ -103,7 +104,9 @@ def test_legacy_migration_preserves_counts_and_warnings(tmp_path, monkeypatch):
     asyncio.run(db.init_db())  # Migration is idempotent.
     with sqlite3.connect(path) as connection:
         assert connection.execute("SELECT COUNT(*) FROM money").fetchone()[0] == 1
-        assert connection.execute("SELECT times_played FROM plays").fetchall() == [(5,)]
+        assert connection.execute(
+            "SELECT id, times_played FROM plays ORDER BY id"
+        ).fetchall() == [(1, 5), (3, 7), (4, 8)]
         assert connection.execute(
             "SELECT id, reason FROM warns ORDER BY id"
         ).fetchall() == [(1, "first"), (2, "third"), (3, "second")]
@@ -124,3 +127,10 @@ def test_conflicting_legacy_balances_abort_migration(tmp_path, monkeypatch):
         assert connection.execute(
             "SELECT money FROM money ORDER BY money"
         ).fetchall() == [(100,), (200,)]
+
+
+def test_existing_balance_read_does_not_require_writer_lock(database):
+    asyncio.run(db.create_user(1))
+    with sqlite3.connect(database) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        assert asyncio.run(db.get_user_info(1))["money"] == 10000

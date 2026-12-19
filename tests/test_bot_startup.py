@@ -210,3 +210,32 @@ def test_close_waits_for_voice_recovery_cancellation():
         assert bot.voice_recovery_task.get_task().done()
 
     asyncio.run(exercise())
+
+
+def test_slow_voice_recovery_does_not_block_other_guilds(monkeypatch):
+    async def exercise():
+        bot = create_bot(CONFIG, voice_enabled=True)
+        monkeypatch.setattr(type(bot), "guilds", property(lambda self: range(10)))
+        monkeypatch.setattr(bot, "is_ready", lambda: True)
+        started = []
+        release = asyncio.Event()
+        ready = asyncio.Event()
+
+        async def recover(guild):
+            started.append(guild)
+            if len(started) == 4:
+                ready.set()
+            await release.wait()
+
+        bot.voice_connection_manager.reconcile_guild = recover
+        task = asyncio.create_task(bot.voice_recovery_task())
+        try:
+            await asyncio.wait_for(ready.wait(), timeout=2)
+            assert len(started) == 4
+        finally:
+            release.set()
+            await task
+            await bot.close()
+        assert sorted(started) == list(range(10))
+
+    asyncio.run(exercise())

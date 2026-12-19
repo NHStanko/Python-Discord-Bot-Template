@@ -238,3 +238,21 @@ def test_manual_connect_replaces_stale_client():
         assert channel.connect_started.is_set()
 
     asyncio.run(exercise())
+
+
+def test_playback_move_policy_checks_current_client_under_lock():
+    async def exercise():
+        manager = VoiceConnectionManager(logging.getLogger(__name__))
+        client = Mock(channel=object(), move_to=AsyncMock())
+        client.is_connected.return_value = True
+        client.is_playing.return_value = False
+        client.is_paused.return_value = True
+        target = SimpleNamespace(guild=SimpleNamespace(id=1, voice_client=client))
+        assert await manager.connect(target, protect_playback=True) is None
+        client.is_paused.return_value = False
+        assert await manager.connect(target, allow_move=False) is None
+        client.move_to.assert_not_awaited()
+        assert await manager.connect(target, protect_playback=True) is client
+        client.move_to.assert_awaited_once_with(target)
+
+    asyncio.run(exercise())

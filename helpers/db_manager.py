@@ -49,11 +49,20 @@ async def init_db() -> None:
                     "DELETE FROM blacklist WHERE rowid NOT IN (SELECT MIN(rowid) FROM blacklist GROUP BY user_id)"
                 )
                 await db.execute(
-                    "UPDATE plays SET times_played=(SELECT SUM(p.times_played) FROM plays p WHERE p.user_id=plays.user_id AND p.song_id=plays.song_id) WHERE id IN (SELECT MIN(id) FROM plays GROUP BY user_id, song_id)"
+                    "CREATE TEMP TABLE play_totals (id INTEGER PRIMARY KEY, total INTEGER)"
                 )
                 await db.execute(
-                    "DELETE FROM plays WHERE id NOT IN (SELECT MIN(id) FROM plays GROUP BY user_id, song_id)"
+                    "INSERT INTO play_totals SELECT MIN(id), SUM(times_played) "
+                    "FROM plays GROUP BY user_id, song_id"
                 )
+                await db.execute(
+                    "DELETE FROM plays WHERE id NOT IN (SELECT id FROM play_totals)"
+                )
+                await db.execute(
+                    "UPDATE plays SET times_played="
+                    "(SELECT total FROM play_totals WHERE id=plays.id)"
+                )
+                await db.execute("DROP TABLE temp.play_totals")
                 # Preserve warning contents and existing IDs wherever possible.
                 async with db.execute(
                     "SELECT rowid, id, user_id, server_id FROM warns ORDER BY user_id, server_id, id, rowid"
@@ -339,25 +348,20 @@ async def check_user(user_id: int) -> None:
 
 
 async def get_user_info(user_id: int) -> dict:
-    await check_user(user_id)
     async with aiosqlite.connect(DATABASE_PATH) as db:
-        rows = await db.execute(
-            "SELECT * FROM money WHERE user_id=?",
-            (user_id,),
-        )
-        async with rows as cursor:
-            result = await cursor.fetchone()
-            if result is not None:
-                return {
-                    "user_id": result[0],
-                    "money": result[1],
-                    "total_loss": result[2],
-                    "total_gain": result[3],
-                    "bankrupt_count": result[4],
-                    "plays": result[5],
-                }
-            else:
-                return None
+        db.row_factory = aiosqlite.Row
+        query = "SELECT * FROM money WHERE user_id=?"
+        async with db.execute(query, (user_id,)) as cursor:
+            row = await cursor.fetchone()
+        if row is None:
+            await db.execute(
+                "INSERT INTO money(user_id, money) VALUES (?, 10000) "
+                "ON CONFLICT(user_id) DO NOTHING", (user_id,)
+            )
+            async with db.execute(query, (user_id,)) as cursor:
+                row = await cursor.fetchone()
+            await db.commit()
+        return dict(row)
 
 
 async def update_user_info(

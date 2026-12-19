@@ -60,8 +60,8 @@ class VoiceConnectionManager:
             "Voice recovery for guild %s will retry in %.0fs", guild.id, delay
         )
 
-    async def connect(self, channel):
-        """Connect or move to ``channel`` without racing automatic joins."""
+    async def connect(self, channel, *, allow_move=True, protect_playback=False):
+        """Return the connected client, or None if the requested move is blocked."""
         guild = channel.guild
         async with self._guild_locks[guild.id]:
             client = guild.voice_client
@@ -70,6 +70,10 @@ class VoiceConnectionManager:
                 client = None
             if client is not None:
                 if getattr(client, "channel", None) != channel:
+                    if not allow_move or (
+                        protect_playback and (client.is_playing() or client.is_paused())
+                    ):
+                        return None
                     await client.move_to(channel)
                 return client
 
