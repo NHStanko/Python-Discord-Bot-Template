@@ -57,9 +57,8 @@ class Gamba(commands.Cog):
         if user is None:
             user = ctx.author
         user_info = await get_user_info(user.id)
-        # infinite ratio
         ratio = (
-            (user_info["total_gain"] / (user_info["total_loss"] * -1)) * 100
+            f"{user_info['total_gain'] / -user_info['total_loss']:.2%}"
             if user_info["total_loss"] != 0
             else "N/A"
         )
@@ -74,7 +73,7 @@ class Gamba(commands.Cog):
         embed.add_field(name="Money", value=f"{user_info['money']} coins")
         embed.add_field(name="Gain", value=f"{user_info['total_gain']} coins")
         embed.add_field(name="Loss", value=f"{user_info['total_loss']} coins")
-        embed.add_field(name="Return Ratio", value=f"{ratio}%")
+        embed.add_field(name="Return Ratio", value=ratio)
         embed.add_field(name="Total Plays", value=f"{plays}")
         embed.add_field(name="Bankruptcies", value=f"{bankrupt_count}")
         await ctx.send(embed=embed, ephemeral=hide)

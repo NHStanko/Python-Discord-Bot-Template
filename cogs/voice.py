@@ -133,21 +133,36 @@ async def run_ffmpeg(arguments: list[str], timeout: float = 120) -> None:
             f"FFmpeg failed: {detail[-1] if detail else 'unknown error'}"
         )
 
-async def play_sound(context: Context, sound: str):
-    if not context.voice_client:
-        await context.bot.voice_connection_manager.connect(
-            context.author.voice.channel
+async def play_sound(context: Context, sound: str, *, allow_move=True) -> bool:
+    channel = getattr(getattr(context.author, "voice", None), "channel", None)
+    if channel is None:
+        await context.send("You are not connected to a voice channel.", ephemeral=True)
+        return False
+    client = await context.bot.voice_connection_manager.connect(
+        channel, allow_move=allow_move, protect_playback=True
+    )
+    if client is None:
+        message = (
+            "I am already playing music in another channel."
+            if allow_move else "You are not connected to my voice channel."
         )
-    if context.voice_client.is_playing():
-        context.voice_client.stop()
+        await context.send(message, ephemeral=True)
+        return False
+    if client.is_playing() or client.is_paused():
+        client.stop()
     start = perf_counter()
     logger.info(f"Playing {sound}")
-    
-    context.voice_client.play(
-        FFmpegPCMAudio(executable="ffmpeg", source=f"sounds/{sound}", options="-af volume=0.75")
+    source = FFmpegPCMAudio(
+        executable="ffmpeg", source=str(SOUNDS_DIR / sound), options="-af volume=0.75"
     )
-    
+    try:
+        client.play(source)
+    except Exception:
+        source.cleanup()
+        raise
+
     logger.info(f"Started playing {sound} after {perf_counter()-start} seconds")
+    return True
 
 
 def scan_sounds(directory: Path) -> dict[str, str]:
@@ -240,47 +255,22 @@ class Voice(commands.Cog, name="voice"):
             await context.send("That sound name is invalid.", ephemeral=True)
             return
 
-        # Don't forget to remove "pass", I added this just because there's no
-        # content in the method.
-
-        # is the user in a voice channel?
-        if not context.author.voice:
+        if not getattr(context.author, "voice", None):
             await context.send(
                 "You are not connected to a voice channel.", ephemeral=True
             )
             return
-        # is the bot already in a voice channel?
-        if context.interaction:
-            await context.defer(ephemeral=True)
-
-        if context.voice_client:
-            # is the user in a different channel?
-            if context.author.voice.channel != context.voice_client.channel:
-                # is the bot playing?
-                if context.guild.voice_client.is_playing():
-                    await context.send(
-                        "I am already playing music in another channel.", ephemeral=True
-                    )
-                    return
-                else:
-                    await context.voice_client.move_to(context.author.voice.channel)
-
-        else:
-            await self.bot.voice_connection_manager.connect(
-                context.author.voice.channel
-            )
-
-        sounds = self._files
-
-        if sound not in sounds.keys():
+        filename = self._files.get(sound)
+        if not filename:
             await context.send(
                 "This sound does not exist.", ephemeral=True, delete_after=10
             )
             return
-
-        await play_sound(context, sounds[sound])
+        if context.interaction:
+            await context.defer(ephemeral=True)
+        if not await play_sound(context, filename):
+            return
         await context.send(f"Playing {sound}.", ephemeral=True, delete_after=10)
-        # async def add_play(user_id: int, song: str) -> int:
         await db_manager.add_play(context.author.id, sound)
         if not context.interaction:
             await context.message.delete()
@@ -432,7 +422,7 @@ class Voice(commands.Cog, name="voice"):
             context (Context): discord.py context object
         """
         # Check if the user is in a voice channel with the bot
-        if not context.author.voice:
+        if not getattr(context.author, "voice", None):
             await context.send(
                 "You are not connected to a voice channel.", ephemeral=True
             )
@@ -460,7 +450,7 @@ class Voice(commands.Cog, name="voice"):
         Args:
             context (Context): discord.py context object
         """
-        if not context.author.voice:
+        if not getattr(context.author, "voice", None):
             await context.send(
                 "You are not connected to a voice channel.", ephemeral=True
             )
@@ -475,8 +465,11 @@ class Voice(commands.Cog, name="voice"):
         if not sounds:
             await context.send("No sounds are available.", ephemeral=True)
             return
+        if context.interaction:
+            await context.defer(ephemeral=True)
         sound = random.choice(list(sounds.keys()))
-        await play_sound(context, sounds[sound])
+        if not await play_sound(context, sounds[sound], allow_move=False):
+            return
         await context.send(f"Playing {sound}.", ephemeral=True, delete_after=3)
 
     @commands.hybrid_command(
@@ -545,8 +538,13 @@ class Voice(commands.Cog, name="voice"):
 
         filename = sounds[sound]
         async with self._library_lock:
-            await copy_sound(SOUNDS_ORIGINAL_DIR / filename, SOUNDS_DIR / filename)
-            self._files[sound] = filename
+            target = SOUNDS_DIR / filename
+            async with sound_edit_lock(target):
+                with tempfile.TemporaryDirectory(dir=SOUNDS_DIR) as staging:
+                    pending = Path(staging) / filename
+                    await copy_sound(SOUNDS_ORIGINAL_DIR / filename, pending)
+                    pending.replace(target)
+                    self._files[sound] = filename
         await context.send(f"Restored {sound}.", ephemeral=True, delete_after=3)
 
     # Commands that are associated with adding sounds
