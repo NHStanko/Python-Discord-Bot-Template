@@ -132,13 +132,7 @@ def test_sound_editor_rejects_other_users() -> None:
 
 def test_sound_editor_buttons_acknowledge_interactions(monkeypatch) -> None:
     async def scenario() -> None:
-        monkeypatch.setattr(
-            "cogs.voice.get_sound_with_extension",
-            lambda **kwargs: {"airhorn": "airhorn.mp3"},
-        )
-        monkeypatch.setattr("cogs.voice.get_sound", lambda **kwargs: ["airhorn"])
-        monkeypatch.setattr("cogs.voice.shutil.copy", Mock())
-        view = SoundModifyView("airhorn", authorized_user_id=1)
+        view = SoundModifyView("airhorn.mp3", authorized_user_id=1)
         volume_calls = []
         for button in view.children:
             events = []
@@ -195,13 +189,7 @@ def test_sound_editor_buttons_acknowledge_interactions(monkeypatch) -> None:
 
 def test_sound_editor_reports_volume_and_reset_failures(monkeypatch) -> None:
     async def scenario() -> None:
-        monkeypatch.setattr(
-            "cogs.voice.get_sound_with_extension",
-            lambda **kwargs: {"airhorn": "airhorn.mp3"},
-        )
-        monkeypatch.setattr("cogs.voice.get_sound", lambda **kwargs: ["airhorn"])
-        monkeypatch.setattr("cogs.voice.shutil.copy", Mock())
-        view = SoundModifyView("airhorn", authorized_user_id=1)
+        view = SoundModifyView("airhorn.mp3", authorized_user_id=1)
 
         async def fail_volume(factor):
             raise RuntimeError("conversion failed")
@@ -254,16 +242,9 @@ def test_sound_edits_serialize_across_views(monkeypatch, tmp_path, second_operat
         monkeypatch.setattr("cogs.voice.SOUNDS_DIR", sound_dir)
         monkeypatch.setattr("cogs.voice.SOUNDS_TEMP_DIR", sound_dir / "temp")
         monkeypatch.setattr("cogs.voice.SOUNDS_ORIGINAL_DIR", original_dir)
-        monkeypatch.setattr(
-            "cogs.voice.get_sound_with_extension",
-            lambda **kwargs: {"airhorn": "airhorn.mp3", "bell": "bell.mp3"},
-        )
-        monkeypatch.setattr(
-            "cogs.voice.get_sound", lambda **kwargs: ["airhorn", "bell"]
-        )
-        first = SoundModifyView("airhorn", 1)
+        first = SoundModifyView("airhorn.mp3", 1)
         second = SoundModifyView(
-            "bell" if second_operation == "other_sound" else "airhorn", 2
+            "bell.mp3" if second_operation == "other_sound" else "airhorn.mp3", 2
         )
         started = asyncio.Event()
         release = asyncio.Event()
@@ -376,5 +357,50 @@ def test_cancelled_reset_finishes_copy_before_unlocking(monkeypatch, tmp_path):
         assert not lock.locked()
         assert source.read_text() == "modified"
         assert list((tmp_path / "temp").iterdir()) == []
+
+    asyncio.run(scenario())
+
+
+def test_sound_cache_lifecycle(monkeypatch, tmp_path):
+    from cogs import voice
+
+    monkeypatch.setattr(voice, "SOUNDS_DIR", tmp_path)
+    originals = tmp_path / "original"
+    originals.mkdir()
+    monkeypatch.setattr(voice, "SOUNDS_ORIGINAL_DIR", originals)
+    (tmp_path / "bell.wav").touch()
+    (originals / "bell.wav").touch()
+    scan = Mock(wraps=voice.scan_sounds)
+    monkeypatch.setattr(voice, "scan_sounds", scan)
+
+    async def scenario():
+        cog = voice.Voice(SimpleNamespace(config={}, is_owner=AsyncMock(return_value=False)))
+        await cog.cog_load()
+        channel = object()
+        ctx = SimpleNamespace(
+            author=SimpleNamespace(id=1, guild_permissions=SimpleNamespace(manage_messages=True),
+                                   voice=SimpleNamespace(channel=channel)),
+            voice_client=SimpleNamespace(channel=channel),
+            interaction=True, send=AsyncMock(), defer=AsyncMock(),
+        )
+        (tmp_path / "new.mp3").touch()
+        assert [c.value for c in await cog.play_autocomplete(None, " BELL ")] == ["bell"]
+        assert await cog.play_autocomplete(None, "new") == []
+        with patch.object(voice, "play_sound", AsyncMock()) as play, patch.object(
+            voice.db_manager, "add_play", AsyncMock()
+        ):
+            await cog.play.callback(cog, ctx, sound="bell")
+            play.assert_awaited_once_with(ctx, "bell.wav")
+        scan.assert_called_once_with(tmp_path)
+        await cog.delete.callback(cog, ctx, sound="bell")
+        assert not cog._files
+        await cog.restore.callback(cog, ctx, sound="bell")
+        assert cog._files == {"bell": "bell.wav"}
+        await cog.sounds_refresh.callback(cog, ctx)
+        assert cog._files == {"bell": "bell.wav", "new": "new.mp3"}
+        scan.side_effect = OSError("offline")
+        await cog.sounds_refresh.callback(cog, ctx)
+        assert len(cog._files) == 2
+        assert "failed" in ctx.send.call_args.args[0]
 
     asyncio.run(scenario())

@@ -1,6 +1,5 @@
 import asyncio
 import logging
-import os
 import random
 import re
 import shutil
@@ -150,13 +149,8 @@ async def play_sound(context: Context, sound: str):
     logger.info(f"Started playing {sound} after {perf_counter()-start} seconds")
 
 
-def get_sound(dir="./sounds"):
-    return [path.stem for path in Path(dir).iterdir() if path.is_file()]
-
-
-def get_sound_with_extension(dir: str = "./sounds") -> dict:
-    # Filename : basename
-    return {path.stem: path.name for path in Path(dir).iterdir() if path.is_file()}
+def scan_sounds(directory: Path) -> dict[str, str]:
+    return {path.stem: path.name for path in directory.iterdir() if path.is_file()}
 
 
 async def stop_playing(guild: discord.Guild):
@@ -169,6 +163,18 @@ async def stop_playing(guild: discord.Guild):
 class Voice(commands.Cog, name="voice"):
     def __init__(self, bot):
         self.bot = bot
+        self._files: dict[str, str] = {}
+        self._library_lock = asyncio.Lock()
+
+    async def cog_load(self):
+        try:
+            await self._refresh_sounds()
+        except OSError:
+            logger.exception("Sound library unavailable. Retry with /sounds refresh")
+
+    async def _refresh_sounds(self):
+        async with self._library_lock:
+            self._files = await asyncio.to_thread(scan_sounds, SOUNDS_DIR)
 
     async def require_sound_manager(self, context: Context) -> bool:
         """Allow bot owners or moderators to mutate the sound library."""
@@ -201,7 +207,7 @@ class Voice(commands.Cog, name="voice"):
         Returns:
             List[app_commands.Choice[str]]: list of choices that have the current input in them
         """
-        sounds = sorted(get_sound())
+        sounds = sorted(self._files)
         current = current.strip().lower()
         matching_sounds = [
             sound for sound in sounds if not current or current in sound.lower()
@@ -243,6 +249,9 @@ class Voice(commands.Cog, name="voice"):
             )
             return
         # is the bot already in a voice channel?
+        if context.interaction:
+            await context.defer(ephemeral=True)
+
         if context.voice_client:
             # is the user in a different channel?
             if context.author.voice.channel != context.voice_client.channel:
@@ -260,7 +269,7 @@ class Voice(commands.Cog, name="voice"):
                 context.author.voice.channel
             )
 
-        sounds = get_sound_with_extension()
+        sounds = self._files
 
         if sound not in sounds.keys():
             await context.send(
@@ -285,6 +294,20 @@ class Voice(commands.Cog, name="voice"):
             "This command is not implemented yet.", ephemeral=True, delete_after=5
         )
         pass
+
+    @sounds.command(name="refresh", description="Reload sounds after manual file changes.")
+    async def sounds_refresh(self, context: Context):
+        if not await self.require_sound_manager(context):
+            return
+        await context.defer(ephemeral=True)
+        try:
+            await self._refresh_sounds()
+        except OSError:
+            logger.exception("Failed to refresh sound library")
+            await context.send("Refresh failed. Kept the previous sound list.", ephemeral=True)
+            return
+        await context.send(f"Loaded {len(self._files)} sounds.", ephemeral=True)
+
     @sounds.command(
         base="sounds",
         name="list",
@@ -301,7 +324,7 @@ class Voice(commands.Cog, name="voice"):
         # Don't forget to remove "pass", I added this just because there's no
         # content in the method.
 
-        sounds = sorted(get_sound())
+        sounds = sorted(self._files)
 
         max_length = 2000
 
@@ -447,7 +470,7 @@ class Voice(commands.Cog, name="voice"):
             )
             return
 
-        sounds = get_sound_with_extension()
+        sounds = self._files
         if not sounds:
             await context.send("No sounds are available.", ephemeral=True)
             return
@@ -476,15 +499,15 @@ class Voice(commands.Cog, name="voice"):
             await context.send("That sound name is invalid.", ephemeral=True)
             return
 
-        sounds = get_sound_with_extension()
-
-        if sound not in sounds.keys():
-            await context.send(
-                "This sound does not exist.", ephemeral=True, delete_after=10
-            )
+        await context.defer(ephemeral=True)
+        async with self._library_lock:
+            filename = self._files.get(sound)
+            if filename:
+                await asyncio.to_thread((SOUNDS_DIR / filename).unlink, missing_ok=True)
+                del self._files[sound]
+        if not filename:
+            await context.send("This sound does not exist.", ephemeral=True, delete_after=10)
             return
-
-        os.remove(f"./sounds/{sounds[sound]}")
         await context.send(f"Deleted {sound}.", ephemeral=True, delete_after=3)
 
     @commands.hybrid_command(
@@ -508,7 +531,8 @@ class Voice(commands.Cog, name="voice"):
             await context.send("That sound name is invalid.", ephemeral=True)
             return
 
-        sounds = get_sound_with_extension("./sounds/original/")
+        await context.defer(ephemeral=True)
+        sounds = await asyncio.to_thread(scan_sounds, SOUNDS_ORIGINAL_DIR)
 
         if sound not in sounds.keys():
             await context.send(
@@ -516,10 +540,10 @@ class Voice(commands.Cog, name="voice"):
             )
             return
 
-        # Copy from sounds/original to sounds
-        shutil.copyfile(
-            f"./sounds/original/{sounds[sound]}", f"./sounds/{sounds[sound]}"
-        )
+        filename = sounds[sound]
+        async with self._library_lock:
+            await copy_sound(SOUNDS_ORIGINAL_DIR / filename, SOUNDS_DIR / filename)
+            self._files[sound] = filename
         await context.send(f"Restored {sound}.", ephemeral=True, delete_after=3)
 
     # Commands that are associated with adding sounds
@@ -569,7 +593,7 @@ class Voice(commands.Cog, name="voice"):
             return
 
         # Check if the sound already exists
-        if name in get_sound():
+        if name in self._files:
             await context.send(
                 "This sound already exists.", ephemeral=True, delete_after=5
             )
@@ -621,16 +645,15 @@ class Voice(commands.Cog, name="voice"):
                 )
                 if not destination.is_file():
                     raise RuntimeError("FFmpeg did not produce an output file")
-                await asyncio.gather(
-                    asyncio.to_thread(
-                        shutil.copyfile, destination, SOUNDS_DIR / f"{name}.mp3"
-                    ),
-                    asyncio.to_thread(
-                        shutil.copyfile,
-                        destination,
-                        SOUNDS_ORIGINAL_DIR / f"{name}.mp3",
-                    ),
-                )
+                filename = f"{name}.mp3"
+                async with self._library_lock:
+                    if name in self._files or await asyncio.to_thread(
+                        (SOUNDS_DIR / filename).exists
+                    ):
+                        raise FileExistsError("This sound already exists.")
+                    await copy_sound(destination, SOUNDS_ORIGINAL_DIR / filename)
+                    await copy_sound(destination, SOUNDS_DIR / filename)
+                    self._files[name] = filename
         except Exception as e:
             await context.send(
                 f"Something went wrong while downloading the video: {e}",
@@ -672,36 +695,25 @@ class Voice(commands.Cog, name="voice"):
             await context.send("That sound name is invalid.", ephemeral=True)
             return
 
-        # Create the view
-
-        # Send the message
-        # Check if the sound exists
-        if sound not in get_sound():
-            await context.send(
-                "This sound does not exist.", ephemeral=True, delete_after=10
-            )
+        filename = self._files.get(sound)
+        if not filename:
+            await context.send("This sound does not exist.", ephemeral=True, delete_after=10)
             return
-        view = SoundModifyView(sound, context.author.id)
+        original = SOUNDS_ORIGINAL_DIR / filename
+        if not await asyncio.to_thread(original.exists):
+            await copy_sound(SOUNDS_DIR / filename, original)
+        view = SoundModifyView(filename, context.author.id)
         await context.send(f"Modifying `{sound}`", view=view)
 
 
 
 class SoundModifyView(discord.ui.View):
-    def __init__(self, sound: str, authorized_user_id: int):
+    def __init__(self, filename: str, authorized_user_id: int):
         super().__init__()
-        self.sound = validate_sound_name(sound)
+        self.sound = validate_sound_name(Path(filename).stem)
         self.authorized_user_id = authorized_user_id
-        self.sound_ext = get_sound_with_extension()[self.sound]
-        # Set the title of the view
+        self.sound_ext = filename
         self.title = f"Modifying {self.sound}"
-
-        # Check if the sound exists in the original folder
-        originals = get_sound(dir="./sounds/original")
-        if self.sound not in originals:
-            # Copy from sounds to sounds/original
-            # Find the full name of the sound with the extension
-            sounds = get_sound_with_extension(dir="./sounds")
-            shutil.copy(f"./sounds/{sounds[self.sound]}", f"./sounds/original/{sounds[self.sound]}")
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id == self.authorized_user_id:
