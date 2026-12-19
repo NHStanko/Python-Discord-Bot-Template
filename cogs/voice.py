@@ -653,6 +653,11 @@ class Voice(commands.Cog, name="voice"):
                         (SOUNDS_DIR / filename).exists
                     ):
                         raise FileExistsError("This sound already exists.")
+                    originals = await asyncio.to_thread(scan_sounds, SOUNDS_ORIGINAL_DIR)
+                    if name in originals:
+                        raise FileExistsError(
+                            "A backup exists for this name. Use /restore or choose another name."
+                        )
                     await copy_sound(destination, SOUNDS_ORIGINAL_DIR / filename)
                     await copy_sound(destination, SOUNDS_DIR / filename)
                     self._files[name] = filename
