@@ -52,7 +52,10 @@ def validate_config(config: dict) -> dict:
     tts = config.setdefault("tts", {})
     if not isinstance(tts, dict):
         raise ValueError("Configuration 'tts' must be an object")
-    for key in ("cpu_threads", "max_attachment_bytes", "max_samples_per_voice"):
+    idle = tts.get("idle_seconds", 900)
+    if type(idle) is not int or idle < 0:
+        raise ValueError("Configuration 'tts.idle_seconds' must be a nonnegative integer")
+    for key in ("max_cached_voices", "cpu_threads", "max_attachment_bytes", "max_samples_per_voice"):
         if key in tts and (type(tts[key]) is not int or tts[key] < 1):
             raise ValueError(f"Configuration 'tts.{key}' must be a positive integer")
     return config

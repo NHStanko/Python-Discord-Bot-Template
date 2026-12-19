@@ -188,6 +188,13 @@ If Hugging Face requests authentication, provide `HF_TOKEN` with model access.
 The old `tts.language` / `POCKET_TTS_LANGUAGE` setting no longer applies.
 CPU inference uses eight threads by default; adjust `tts.cpu_threads` or
 `TTS_CPU_THREADS` to suit the hosting machine.
+
+The TTS worker exits after 900 idle seconds to release model memory. The next
+request restarts it and can take longer while the model loads. Set
+`tts.idle_seconds` or `TTS_IDLE_SECONDS` to zero to keep the worker warm.
+The worker caches the four most recently used voices. Change the positive
+integer `tts.max_cached_voices` or `TTS_MAX_CACHED_VOICES` to adjust this limit.
+Evicted voices reload from disk. Samples, profiles and playback files remain intact.
 Commands report when TTS is busy instead of silently queueing behind an existing
 job. Voice-name autocomplete remains available while the model is loading. A
 first download can take several minutes; keep the Hugging Face cache mounted

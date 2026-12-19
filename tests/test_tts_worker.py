@@ -172,3 +172,39 @@ def test_timeout_reaps_worker_and_allows_retry(tmp_path, monkeypatch):
             await service.close()
 
     asyncio.run(exercise())
+
+
+def test_idle_worker_exits_and_restarts_without_touching_playback(tmp_path):
+    async def exercise():
+        store = VoiceStore(tmp_path)
+        for name in ("first", "second"):
+            store.create_voice(name, 1)
+        playing = store.generated_dir / "playing.wav"
+        playing.write_bytes(b"audio")
+        service = ChatterboxTTSService(store, idle_seconds=0.05)
+        try:
+            await service.delete("first")
+            worker = service._worker
+            async with service._lock:
+                await asyncio.sleep(0.1)
+                assert worker.returncode is None
+            await asyncio.wait_for(service._idle_task, 5)
+            assert worker.returncode is not None and service._worker is None
+            service.idle_seconds = 0
+            await service.delete("second")
+            assert service._worker is not worker and service._idle_task is None
+            assert playing.read_bytes() == b"audio"
+        finally:
+            await service.close()
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("settings", [
+    {"idle_seconds": -1}, {"idle_seconds": True}, {"max_cached_voices": 0},
+])
+def test_invalid_tts_memory_limits(settings):
+    from helpers.config import validate_config
+
+    with pytest.raises(ValueError, match="tts"):
+        validate_config({"token": "test", "prefix": "!", "tts": settings})

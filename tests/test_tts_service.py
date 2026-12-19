@@ -339,3 +339,21 @@ def test_youtube_download_uses_requested_time_range(
     assert requested_ranges == [{"start_time": 12, "end_time": 20}]
     assert filename == "youtube-abc123.webm"
     assert content == b"audio"
+
+
+def test_voice_cache_evicts_least_recent_and_reloads_from_disk(tmp_path, nano_runtime):
+    store = VoiceStore(tmp_path)
+    for name in ("first", "second", "third"):
+        store.create_voice(name, 1)
+        (store.voices_dir / name / VOICE_STATE_FILENAME).write_text(name)
+        store.mark_trained(name)
+    service = ChatterboxTTSService(store, max_cached_voices=2)
+    for name in ("first", "second", "first", "third"):
+        asyncio.run(service.synthesize(name, "Hello.")).unlink()
+    assert list(service._states) == ["first", "third"]
+    asyncio.run(service.synthesize("second", "Again.")).unlink()
+    assert list(service._states) == ["third", "second"]
+    assert nano_runtime.calls[-1] == ("second", "Again.")
+    asyncio.run(service.delete("second"))
+    assert nano_runtime.conds is None
+    assert list(service._states) == ["third"]
