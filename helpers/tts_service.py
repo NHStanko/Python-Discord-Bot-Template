@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from helpers.media import finish_thread, media_job, run_media_process
 from helpers.voice_store import VOICE_STATE_FILENAME, VoiceStore
 
 TTS_JOB_TIMEOUT_SECONDS = 600
@@ -190,9 +191,10 @@ class ChatterboxTTSService:
     async def download_youtube_sample(
         self, url: str, start: int, duration: int, max_bytes: int
     ) -> tuple[str, bytes]:
-        return await asyncio.to_thread(
-            self._download_youtube_sample_sync, url, start, duration, max_bytes
-        )
+        with media_job():
+            return await finish_thread(
+                self._download_youtube_sample_sync, url, start, duration, max_bytes
+            )
 
     @staticmethod
     def _combine_samples(samples: list[Path], destination: Path) -> None:
@@ -434,20 +436,8 @@ class ChatterboxTTSService:
         command.extend(
             ["-filter_complex", filter_graph, "-map", "[out]", str(destination)]
         )
-        process = await asyncio.create_subprocess_exec(
-            *command, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE
-        )
-        try:
-            _, stderr = await asyncio.wait_for(process.communicate(), timeout=180)
-        except BaseException:
-            if process.returncode is None:
-                try:
-                    process.kill()
-                except ProcessLookupError:
-                    pass
-            await process.communicate()
-            raise
-        if process.returncode:
+        status, _, stderr = await run_media_process(*command, timeout=180)
+        if status:
             errors = stderr.decode(errors="replace").strip().splitlines()
             detail = errors[-1] if errors else "unknown error"
             raise ValueError(f"FFmpeg could not combine the sequence: {detail}")

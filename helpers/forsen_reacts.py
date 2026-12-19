@@ -151,6 +151,8 @@ def extract_youtube_frame_and_meta(
         "quiet": True,
         "no_warnings": True,
         "skip_download": True,
+        "socket_timeout": 30,
+        "retries": 2,
         "noplaylist": True,
         "ignore_no_formats_error": True,
         "format": "bestvideo[height<=720][ext=mp4]/best[height<=720]/best",

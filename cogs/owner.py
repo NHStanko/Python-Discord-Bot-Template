@@ -6,7 +6,6 @@ Description:
 Version: 5.5.0
 """
 
-import asyncio
 import logging
 import sys
 from pathlib import Path
@@ -17,6 +16,7 @@ from discord.ext import commands
 from discord.ext.commands import Context
 
 from helpers import checks
+from helpers.media import run_media_process
 
 
 class Owner(commands.Cog, name="owner"):
@@ -258,15 +258,12 @@ class Owner(commands.Cog, name="owner"):
             repo_dir = Path(__file__).resolve().parents[1]
             scraper = repo_dir / "emote_scraper.py"
 
-            process = await asyncio.create_subprocess_exec(
-                sys.executable,
-                str(scraper),
-                cwd=repo_dir,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-            )
-
-            stdout_bytes, stderr_bytes = await process.communicate()
+            try:
+                status, stdout_bytes, stderr_bytes = await run_media_process(
+                    sys.executable, str(scraper), cwd=repo_dir, timeout=600
+                )
+            except TimeoutError as exc:
+                raise RuntimeError("Emote sync timed out after 10 minutes") from exc
             stdout = stdout_bytes.decode(errors="replace")
             stderr = stderr_bytes.decode(errors="replace")
 
@@ -276,14 +273,14 @@ class Owner(commands.Cog, name="owner"):
             if stderr:
                 logger.error("Emote sync stderr: %s", stderr)
 
-            if process.returncode == 0:
+            if status == 0:
                 embed = discord.Embed(
                     description="Emote synchronization completed successfully!",
                     color=0x9C84EF,
                 )
             else:
                 embed = discord.Embed(
-                    description=f"Emote synchronization failed with return code {process.returncode}",
+                    description=f"Emote synchronization failed with return code {status}",
                     color=0xE02B2B,
                 )
 

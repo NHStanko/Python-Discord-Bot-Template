@@ -236,3 +236,15 @@ transaction. All-in wagers retain the selected stake and recheck available funds
 transaction. A bankruptcy
 is counted only when a positive balance reaches zero, and the bot announces a
 result only after the transaction commits.
+
+## Media processing
+
+The bot accepts two concurrent media jobs per event loop. Sound imports, volume
+conversions, TTS sample downloads and sequence assembly, Bajs and Forsen reactions,
+and emote sync share this limit. When both slots are occupied, new jobs receive a
+busy response. Live voice playback and the serialized TTS model worker are separate.
+
+Shutdown cancels active jobs before closing shared clients. The bot kills and waits
+for managed FFmpeg conversions and emote scraper processes. Emote sync has a
+10-minute deadline. In-process download and rendering threads must finish before
+their temporary files can be removed, so they can delay shutdown.

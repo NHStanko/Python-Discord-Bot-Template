@@ -18,6 +18,7 @@ from yt_dlp import YoutubeDL
 from yt_dlp.utils import MaxDownloadsReached
 
 from helpers import checks, db_manager
+from helpers.media import finish_thread, media_job, run_media_process
 
 logger = logging.getLogger("discord_bot")
 
@@ -107,27 +108,11 @@ def conversion_ffmpeg_args(
 
 async def run_ffmpeg(arguments: list[str], timeout: float = 120) -> None:
     """Run FFmpeg without blocking the event loop or invoking a shell."""
-    process = await asyncio.create_subprocess_exec(
-        "ffmpeg",
-        *arguments,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
     try:
-        _, stderr = await asyncio.wait_for(process.communicate(), timeout=timeout)
-    except asyncio.TimeoutError as exc:
-        process.kill()
-        await process.communicate()
+        status, _, stderr = await run_media_process("ffmpeg", *arguments, timeout=timeout)
+    except TimeoutError as exc:
         raise RuntimeError("FFmpeg timed out") from exc
-    except asyncio.CancelledError:
-        if process.returncode is None:
-            try:
-                process.kill()
-            except ProcessLookupError:
-                pass
-        await process.communicate()
-        raise
-    if process.returncode:
+    if status:
         detail = stderr.decode(errors="replace").strip().splitlines()
         raise RuntimeError(
             f"FFmpeg failed: {detail[-1] if detail else 'unknown error'}"
@@ -632,23 +617,24 @@ class Voice(commands.Cog, name="voice"):
                             # The output check below still requires a completed download.
                             pass
 
-                await asyncio.to_thread(download)
-                candidates = [
-                    path
-                    for path in temp_path.iterdir()
-                    if path.is_file() and path.stem == "source" and path.suffix != ".part"
-                ]
-                if len(candidates) != 1:
-                    raise ValueError("The download did not produce one audio file")
-                source = candidates[0]
-                destination = temp_path / "converted.mp3"
+                with media_job():
+                    await finish_thread(download)
+                    candidates = [
+                        path
+                        for path in temp_path.iterdir()
+                        if path.is_file() and path.stem == "source" and path.suffix != ".part"
+                    ]
+                    if len(candidates) != 1:
+                        raise ValueError("The download did not produce one audio file")
+                    source = candidates[0]
+                    destination = temp_path / "converted.mp3"
 
-                await context.send(
-                    "Converting the video", ephemeral=True, delete_after=3
-                )
-                await run_ffmpeg(
-                    conversion_ffmpeg_args(source, destination, start, duration)
-                )
+                    await context.send(
+                        "Converting the video", ephemeral=True, delete_after=3
+                    )
+                    await run_ffmpeg(
+                        conversion_ffmpeg_args(source, destination, start, duration)
+                    )
                 if not destination.is_file():
                     raise RuntimeError("FFmpeg did not produce an output file")
                 filename = f"{name}.mp3"
