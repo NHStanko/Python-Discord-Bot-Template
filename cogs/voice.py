@@ -503,8 +503,10 @@ class Voice(commands.Cog, name="voice"):
         async with self._library_lock:
             filename = self._files.get(sound)
             if filename:
-                await asyncio.to_thread((SOUNDS_DIR / filename).unlink, missing_ok=True)
-                del self._files[sound]
+                source = SOUNDS_DIR / filename
+                async with sound_edit_lock(source):
+                    await asyncio.to_thread(source.unlink, missing_ok=True)
+                    del self._files[sound]
         if not filename:
             await context.send("This sound does not exist.", ephemeral=True, delete_after=10)
             return
@@ -727,6 +729,8 @@ class SoundModifyView(discord.ui.View):
     async def _apply_volume(self, factor: float) -> None:
         source = SOUNDS_DIR / self.sound_ext
         async with sound_edit_lock(source):
+            if not await asyncio.to_thread(source.is_file):
+                raise FileNotFoundError("This sound no longer exists.")
             SOUNDS_TEMP_DIR.mkdir(parents=True, exist_ok=True)
             handle = tempfile.NamedTemporaryFile(
                 suffix=source.suffix, dir=SOUNDS_TEMP_DIR, delete=False
@@ -751,6 +755,8 @@ class SoundModifyView(discord.ui.View):
     async def _reset_sound(self) -> None:
         source = SOUNDS_DIR / self.sound_ext
         async with sound_edit_lock(source):
+            if not await asyncio.to_thread(source.is_file):
+                raise FileNotFoundError("This sound no longer exists.")
             SOUNDS_TEMP_DIR.mkdir(parents=True, exist_ok=True)
             handle = tempfile.NamedTemporaryFile(
                 suffix=source.suffix, dir=SOUNDS_TEMP_DIR, delete=False

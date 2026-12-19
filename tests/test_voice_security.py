@@ -336,7 +336,10 @@ def test_cancelled_reset_finishes_copy_before_unlocking(monkeypatch, tmp_path):
         started = asyncio.Event()
         release = asyncio.Event()
 
-        async def worker(function, original, destination):
+        async def worker(function, *args):
+            if not args:
+                return function()
+            original, destination = args
             started.set()
             await release.wait()
             destination.write_text("original")
@@ -392,7 +395,13 @@ def test_sound_cache_lifecycle(monkeypatch, tmp_path):
             await cog.play.callback(cog, ctx, sound="bell")
             play.assert_awaited_once_with(ctx, "bell.wav")
         scan.assert_called_once_with(tmp_path)
+        editor = SoundModifyView("bell.wav", 1)
         await cog.delete.callback(cog, ctx, sound="bell")
+        with pytest.raises(FileNotFoundError, match="no longer exists"):
+            await editor._reset_sound()
+        with pytest.raises(FileNotFoundError, match="no longer exists"):
+            await editor._apply_volume(1.2)
+        assert not (tmp_path / "bell.wav").exists()
         assert not cog._files
         await cog.restore.callback(cog, ctx, sound="bell")
         assert cog._files == {"bell": "bell.wav"}
