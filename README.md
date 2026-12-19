@@ -93,6 +93,17 @@ bot process directly and can restart it when needed. It no longer performs a
 scheduled daily restart; configure restart policy and log rotation in the
 supervisor instead.
 
+## Owner diagnostics
+
+Run `/health` for a private snapshot of uptime, Discord latency, event loop delay,
+SQLite read latency, extensions, connected voice clients and active media jobs.
+Configured owners and Discord application owners can use it. CPU and resident
+memory are reported separately for the bot and running TTS worker. One fully
+utilized CPU core counts as 100%. Temporary audio covers `sounds/temp` and the
+TTS generated directory. The command samples on demand and leaves a stopped
+TTS worker asleep. Install the updated dependencies and sync slash commands
+after upgrading.
+
 ## Gemini AI configuration
 
 AI commands use the Gemini API. Set these keys in `config/config.json` and

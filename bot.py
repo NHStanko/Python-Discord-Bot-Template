@@ -119,6 +119,7 @@ class ManagedBot(Bot):
             intents=intents,
             help_command=None,
         )
+        self.startup_extensions = frozenset()
         self.config = config
         self.voice_enabled = voice_enabled
         self.logger = logger or logging.getLogger("discord_bot")
@@ -345,6 +346,7 @@ class ManagedBot(Bot):
                 "Startup stopped before command sync. Failed extensions include "
                 + ", ".join(failures)
             )
+        self.startup_extensions = frozenset(enabled)
         self.logger.info("Loaded all %d enabled extensions", len(enabled))
 
 

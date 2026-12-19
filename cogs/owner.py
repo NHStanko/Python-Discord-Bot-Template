@@ -16,12 +16,23 @@ from discord.ext import commands
 from discord.ext.commands import Context
 
 from helpers import checks
+from helpers.health import health_embed
 from helpers.media import run_media_process
 
 
 class Owner(commands.Cog, name="owner"):
     def __init__(self, bot):
         self.bot = bot
+
+    @app_commands.command(name="health", description="Show private bot diagnostics to owners")
+    async def health(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        if interaction.user.id not in self.bot.config.get("owners", []) and not await self.bot.is_owner(
+            interaction.user
+        ):
+            await interaction.edit_original_response(content="Only bot owners can view health.")
+            return
+        await interaction.edit_original_response(embed=await health_embed(self.bot))
 
     @commands.command(
         name="sync",
