@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import wave
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -30,13 +31,21 @@ _SENTENCE_BOUNDARY = re.compile(r"(?:(?<=[.!?])|(?<=[.!?][\"']))\s+")
 class ChatterboxTTSService:
     """Serialize CPU Nano inference and switching its active voice conditionals."""
 
-    def __init__(self, store: VoiceStore, cpu_threads: int = 8):
+    def __init__(
+        self, store: VoiceStore, cpu_threads: int = 8, *,
+        idle_seconds: float = 900, max_cached_voices: int = 4,
+    ):
         if cpu_threads < 1:
             raise ValueError("TTS CPU threads must be at least 1")
+        if idle_seconds < 0 or max_cached_voices < 1:
+            raise ValueError("Invalid TTS idle timeout or voice cache size")
+        self.idle_seconds = idle_seconds
+        self.max_cached_voices = max_cached_voices
+        self._idle_task: asyncio.Task | None = None
         self.store = store
         self.cpu_threads = cpu_threads
         self._model: Any = None
-        self._states: dict[str, Any] = {}
+        self._states: OrderedDict[str, Any] = OrderedDict()
         self._lock = asyncio.Lock()
         self._worker: asyncio.subprocess.Process | None = None
         self._closed = False
@@ -63,8 +72,20 @@ class ChatterboxTTSService:
                 pass
             await worker.wait()
 
+    async def _unload_when_idle(self) -> None:
+        await asyncio.sleep(self.idle_seconds)
+        async with self._lock:
+            if self._idle_task is asyncio.current_task():
+                await self._stop_worker()
+
     async def close(self) -> None:
         self._closed = True
+        if self._idle_task is not None:
+            # Once _stop_worker detaches the process, let it finish reaping.
+            if self._worker is not None:
+                self._idle_task.cancel()
+            await asyncio.gather(self._idle_task, return_exceptions=True)
+            self._idle_task = None
         await self._stop_worker()
 
     async def _run_model_job(self, operation: str, *args: str) -> None:
@@ -75,6 +96,9 @@ class ChatterboxTTSService:
         """
         if self._closed:
             raise RuntimeError("TTS service is closed")
+        if self._idle_task is not None:
+            self._idle_task.cancel()
+            self._idle_task = None
         if self._worker is None or self._worker.returncode is not None:
             self._worker = await asyncio.create_subprocess_exec(
                 sys.executable,
@@ -84,6 +108,8 @@ class ChatterboxTTSService:
                 str(self.store.data_dir),
                 "--cpu-threads",
                 str(self.cpu_threads),
+                "--max-cached-voices",
+                str(self.max_cached_voices),
                 cwd=Path(__file__).resolve().parent.parent,
                 stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE,
@@ -110,6 +136,8 @@ class ChatterboxTTSService:
         except BaseException:
             await self._stop_worker()
             raise
+        if self.idle_seconds and not self._closed:
+            self._idle_task = asyncio.create_task(self._unload_when_idle())
         if "error" in result:
             raise ValueError(result["error"])
 
@@ -263,7 +291,13 @@ class ChatterboxTTSService:
         finally:
             pending.unlink(missing_ok=True)
         self.store.mark_trained(slug)
+        self._cache_state(slug, state)
+
+    def _cache_state(self, slug: str, state: Any) -> None:
         self._states[slug] = state
+        self._states.move_to_end(slug)
+        if len(self._states) > self.max_cached_voices:
+            self._states.popitem(last=False)
 
     async def train(self, name: str) -> None:
         slug = self.store.normalize_name(name)
@@ -366,7 +400,7 @@ class ChatterboxTTSService:
                 state = self._states[slug]
             else:
                 state = Conditionals.load(state_path, map_location="cpu").to("cpu")
-            self._states[slug] = state
+        self._cache_state(slug, state)
         model = self._get_model()
         model.conds = state
 
@@ -462,4 +496,6 @@ class ChatterboxTTSService:
 
     def _delete_sync(self, slug: str) -> None:
         self.store.delete_voice(slug)
-        self._states.pop(slug, None)
+        removed = self._states.pop(slug, None)
+        if self._model is not None and self._model.conds is removed:
+            self._model.conds = None
