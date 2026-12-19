@@ -15,6 +15,7 @@ from discord import FFmpegPCMAudio, app_commands
 from discord.ext import commands
 from discord.ext.commands import Context
 from yt_dlp import YoutubeDL
+from yt_dlp.utils import MaxDownloadsReached
 
 from helpers import checks, db_manager
 
@@ -626,13 +627,18 @@ class Voice(commands.Cog, name="voice"):
 
                 def download() -> None:
                     with YoutubeDL(configs) as ydl:
-                        ydl.download([link])
+                        try:
+                            ydl.download([link])
+                        except MaxDownloadsReached:
+                            # yt-dlp signals the limit after finishing the first file.
+                            # The output check below still requires a completed download.
+                            pass
 
                 await asyncio.to_thread(download)
                 candidates = [
                     path
                     for path in temp_path.iterdir()
-                    if path.is_file() and path.name.startswith("source.")
+                    if path.is_file() and path.stem == "source" and path.suffix != ".part"
                 ]
                 if len(candidates) != 1:
                     raise ValueError("The download did not produce one audio file")
