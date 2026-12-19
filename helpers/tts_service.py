@@ -51,6 +51,11 @@ class ChatterboxTTSService:
         self._closed = False
 
     @property
+    def worker_pid(self) -> int | None:
+        worker = self._worker
+        return worker.pid if worker is not None and worker.returncode is None else None
+
+    @property
     def busy(self) -> bool:
         return self._lock.locked()
 

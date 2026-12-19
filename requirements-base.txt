@@ -10,3 +10,4 @@ playwright
 beautifulsoup4
 requests
 asyncpraw
+psutil>=5.9

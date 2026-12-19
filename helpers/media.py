@@ -13,6 +13,10 @@ class MediaBusy(RuntimeError):
     pass
 
 
+def active_job_count() -> int:
+    return len(_active.get(asyncio.get_running_loop(), ()))
+
+
 @contextmanager
 def media_job():
     """Reserve capacity immediately, without queuing more Discord requests."""
