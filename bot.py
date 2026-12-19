@@ -21,6 +21,7 @@ from helpers.ai import close_ai_helpers
 from helpers.config import load_config, validate_config
 from helpers.db_manager import init_db
 from helpers.http_client import close_http_session
+from helpers.media import close_media_jobs
 from helpers.message_handler import is_dollar_amount_message, process_message
 from helpers.reddit import close_reddit_client
 from helpers.voice_connection import VoiceConnectionManager
@@ -137,6 +138,7 @@ class ManagedBot(Bot):
         if recovery is not None:
             await asyncio.gather(recovery, return_exceptions=True)
         try:
+            await close_media_jobs()
             # Unload workers before closing the clients they may still use.
             for extension in list(self.extensions):
                 try:

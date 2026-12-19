@@ -35,6 +35,7 @@ from helpers.forsen_reacts import (
     sample_recommended_videos,
 )
 from helpers.image_gen import create_twitch_chat_image
+from helpers.media import MediaBusy, finish_thread, media_job
 from helpers.prompts import load_prompt, load_prompt_json, render_prompt
 from helpers.reddit import get_reddit_post
 from helpers.twitch_chat import (
@@ -181,8 +182,15 @@ async def test_ai(interaction: discord.Interaction, message: discord.Message) ->
     - interaction: The interaction that triggered this command.
     - message: The message being acted upon.
     """
-    # Notify the user that we're processing
     await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        with media_job():
+            await _render_bajs_reaction(interaction, message)
+    except MediaBusy as exc:
+        await interaction.followup.send(str(exc), ephemeral=True)
+
+
+async def _render_bajs_reaction(interaction, message):
 
     # Get the logger from the bot
     logger = interaction.client.logger
@@ -376,17 +384,14 @@ async def test_ai(interaction: discord.Interaction, message: discord.Message) ->
             # Generate the image with chat and emotes
             logger.info("Generating Twitch chat image")
 
-            # Use asyncio.to_thread (Python 3.9+) or run_in_executor for image generation
-            loop = asyncio.get_event_loop()
-            result_image_path = await loop.run_in_executor(
-                None,
-                lambda: create_twitch_chat_image(
-                    chat_data, emote_map=emote_map, line_spacing=5
-                ),
-            )
+            def render():
+                path = create_twitch_chat_image(chat_data, emote_map=emote_map, line_spacing=5)
+                if path:
+                    temp_files.append(path)
+                return path
 
+            result_image_path = await finish_thread(render)
             if result_image_path:
-                temp_files.append(result_image_path)
                 with closing(discord.File(result_image_path)) as result_file:
                     await message.reply(file=result_file)
             else:
@@ -518,6 +523,14 @@ async def forsen_reacts(
 ) -> None:
     """Generate a Forsen stream reaction image for a YouTube link, video, image, or message."""
     await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        with media_job():
+            await _forsen_reacts(interaction, message)
+    except MediaBusy as exc:
+        await interaction.followup.send(str(exc), ephemeral=True)
+
+
+async def _forsen_reacts(interaction, message):
 
     logger = interaction.client.logger
     logger.info(
@@ -575,7 +588,7 @@ async def forsen_reacts(
             os.close(frame_fd)
             temp_files.append(frame_str)
 
-            yt_info = await asyncio.to_thread(
+            yt_info = await finish_thread(
                 extract_youtube_frame_and_meta, yt_url, Path(frame_str)
             )
             ai_prompt = f"YouTube video: {yt_info.title}\nChannel: {yt_info.channel}"
@@ -620,7 +633,7 @@ async def forsen_reacts(
             os.close(frame_fd)
             temp_files.append(frame_str)
 
-            frame_path, ts, duration = await asyncio.to_thread(
+            frame_path, ts, duration = await finish_thread(
                 extract_local_video_frame, Path(vid_str), Path(frame_str)
             )
             video_title = (
